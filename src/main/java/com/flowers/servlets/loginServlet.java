@@ -2,7 +2,6 @@ package com.flowers.servlets;
 
 import com.flowers.DBConn.DBConnector;
 import jakarta.servlet.ServletException;
-import jakarta.servlet.annotation.WebServlet;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -14,7 +13,6 @@ import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 
-@WebServlet(urlPatterns = {"/login", "/logout"})
 public class loginServlet extends HttpServlet {
 
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -32,12 +30,8 @@ public class loginServlet extends HttpServlet {
 
         HttpSession session = req.getSession(false);
         String role = session == null ? null : (String) session.getAttribute("role");
-        if ("admin".equals(role)) {
-            resp.sendRedirect(req.getContextPath() + "/adminDashboard.jsp");
-            return;
-        }
-        if ("staff".equals(role)) {
-            resp.sendRedirect(req.getContextPath() + "/staffDashboard.jsp");
+        if ("admin".equals(role) || "staff".equals(role)) {
+            resp.sendRedirect(req.getContextPath() + "/dashboard");
             return;
         }
         req.getRequestDispatcher("/login.jsp").forward(req, resp);
@@ -103,10 +97,12 @@ public class loginServlet extends HttpServlet {
 
                     // 6. redirect by role
                     if ("admin".equals(role)) {
-                        resp.sendRedirect(req.getContextPath() + "/adminDashboard.jsp");
-                    } else if ("staff".equals(role)) {
-                        resp.sendRedirect(req.getContextPath() + "/staffDashboard.jsp");
-                    } else {
+                        resp.sendRedirect(req.getContextPath() + "/adminDashboard");
+                    }
+                    else if("staff".equals(role)) {
+                        resp.sendRedirect(req.getContextPath() + "/managerDashboard");
+                    }
+                    else {
                         req.setAttribute("errorMessage", "Your account does not have access to this system.");
                         req.getRequestDispatcher("/login.jsp").forward(req, resp);
                     }

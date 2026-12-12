@@ -1,0 +1,173 @@
+package com.flowers.servlets;
+
+import com.flowers.DBConn.DBConnector;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServlet;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+
+import java.io.IOException;
+import java.sql.Connection;
+import java.sql.PreparedStatement;
+import java.sql.ResultSet;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.UUID;
+import java.sql.SQLException;
+import java.sql.SQLIntegrityConstraintViolationException;
+
+public class categoryServlet extends HttpServlet {
+
+    // true only when the logged-in user's role is "admin"
+    private boolean isAdmin(HttpServletRequest req) {
+        HttpSession session = req.getSession(false);
+        return session != null && "admin".equals(session.getAttribute("role"));
+    }
+
+    @Override
+    protected void doGet(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+
+        // 1. only admins may use this page
+        if (!isAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/login");
+            return;
+        }
+
+        // 2. read the search text; empty means "show all"
+        String keyword = req.getParameter("q");
+        if (keyword == null) {
+            keyword = "";
+        }
+        keyword = keyword.trim();
+
+        // 3. load the matching categories
+        String sql = "SELECT id, name, sort_order, is_add_on, is_active "
+                + "FROM category WHERE is_deleted = 0 AND name LIKE ? "
+                + "ORDER BY sort_order, id";
+
+        List<Map<String, Object>> list = new ArrayList<>();
+
+        try (Connection conn = DBConnector.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, "%" + keyword + "%");
+
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Map<String, Object> row = new LinkedHashMap<>();
+                    row.put("id", rs.getInt("id"));
+                    row.put("name", rs.getString("name"));
+                    row.put("sortOrder", rs.getInt("sort_order"));
+                    row.put("addOn", rs.getBoolean("is_add_on"));
+                    row.put("active", rs.getBoolean("is_active"));
+                    list.add(row);
+                }
+            }
+        } catch (Exception e) {
+            throw new ServletException("Could not load categories", e);
+        }
+
+        // 4. security token for the forms on the page
+        HttpSession session = req.getSession();
+        String token = (String) session.getAttribute("csrfToken");
+        if (token == null) {
+            token = UUID.randomUUID().toString();
+            session.setAttribute("csrfToken", token);
+        }
+
+        // 5. send everything to the page
+        req.setAttribute("categories", list);
+        req.setAttribute("keyword", keyword);
+        req.setAttribute("csrfToken", token);
+
+        // show a one-time message left by doPost, then clear it
+        String message = (String) session.getAttribute("message");
+        if (message != null) {
+            req.setAttribute("message", message);
+            req.setAttribute("messageType", session.getAttribute("messageType"));
+            session.removeAttribute("message");
+            session.removeAttribute("messageType");
+        }
+        req.getRequestDispatcher("/adminDashboard/categories.jsp").forward(req, resp);
+    }
+
+
+    @Override
+    protected void doPost(HttpServletRequest req, HttpServletResponse resp)
+            throws ServletException, IOException {
+        req.setCharacterEncoding("UTF-8");
+
+        // 1. only admins
+        if (!isAdmin(req)) {
+            resp.sendRedirect(req.getContextPath() + "/login");
+            return;
+        }
+
+        // 2. security token must match the one stored in the session
+        HttpSession session = req.getSession();
+        String sent = req.getParameter("csrfToken");
+        String saved = (String) session.getAttribute("csrfToken");
+        if (saved == null || !saved.equals(sent)) {
+            resp.sendError(HttpServletResponse.SC_FORBIDDEN, "Invalid security token");
+            return;
+        }
+
+        // 3. decide what to do
+        String action = req.getParameter("action");
+        if ("add".equals(action)) {
+            addCategory(req, session);
+        }
+
+        // 4. always go back to the list (Post, Redirect, Get)
+        resp.sendRedirect(req.getContextPath() + "/categories");
+    }
+
+    private void addCategory(HttpServletRequest req, HttpSession session) throws ServletException {
+        String name = req.getParameter("name");
+
+        // empty name
+        if (name == null || name.isBlank()) {
+            session.setAttribute("message", "Category name is required.");
+            session.setAttribute("messageType", "error");
+            return;
+        }
+        name = name.trim();
+
+        // sort order: a number, or 0 if it can't be read
+        int sortOrder = 0;
+        try {
+            sortOrder = Integer.parseInt(req.getParameter("sortOrder"));
+        } catch (NumberFormatException e) {
+            sortOrder = 0;
+        }
+
+        // an unticked checkbox is not sent at all, so "not null" means ticked
+        boolean addOn = req.getParameter("addOn") != null;
+
+        String sql = "INSERT INTO category (name, sort_order, is_add_on, is_active) "
+                + "VALUES (?, ?, ?, 1)";
+
+        try (Connection conn = DBConnector.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+
+            ps.setString(1, name);
+            ps.setInt(2, sortOrder);
+            ps.setBoolean(3, addOn);
+            ps.executeUpdate();
+
+            session.setAttribute("message", "Category \"" + name + "\" was added.");
+            session.setAttribute("messageType", "success");
+
+        } catch (SQLIntegrityConstraintViolationException e) {
+            session.setAttribute("message", "A category named \"" + name + "\" already exists.");
+            session.setAttribute("messageType", "error");
+        } catch (SQLException e) {
+            throw new ServletException("Could not add the category", e);
+        }
+    }
+
+}
