@@ -22,13 +22,21 @@
     <servlet-mapping>
         <servlet-name>productServlet</servlet-name>
         <url-pattern>/products</url-pattern>
-        <url-pattern>/shop</url-pattern>
         <url-pattern>/inventory</url-pattern>
         <url-pattern>/stock</url-pattern>
         <url-pattern>/home</url-pattern>
         <url-pattern>/dashboard</url-pattern>
         <url-pattern>/adminDashboard</url-pattern>
         <url-pattern>/managerDashboard</url-pattern>
+    </servlet-mapping>
+
+    <servlet>
+        <servlet-name>shopServlet</servlet-name>
+        <servlet-class>com.flowers.servlets.shopServlet</servlet-class>
+    </servlet>
+    <servlet-mapping>
+        <servlet-name>shopServlet</servlet-name>
+        <url-pattern>/shop</url-pattern>
     </servlet-mapping>
 
     <servlet>

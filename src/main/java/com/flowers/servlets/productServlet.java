@@ -1,8 +1,6 @@
 package com.flowers.servlets;
 
 import com.flowers.DBConn.DBConnector;
-import com.flowers.models.Category;
-import com.flowers.models.Product;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServlet;
 import jakarta.servlet.http.HttpServletRequest;
@@ -28,10 +26,14 @@ public class productServlet extends HttpServlet {
         String role = (String) request.getSession().getAttribute("role");
         request.setAttribute("role", role);
         request.setAttribute("csrfToken", csrfToken(request));
+        String servletPath = request.getServletPath();
+        if ("/products".equals(servletPath) && !"admin".equals(role)) {
+            response.sendRedirect(request.getContextPath() + "/shop");
+            return;
+        }
 
         try {
             request.setAttribute("categories", findCategories());
-            String servletPath = request.getServletPath();
             if ("/dashboard".equals(servletPath)
                     || "/adminDashboard".equals(servletPath)
                     || "/managerDashboard".equals(servletPath)) {
@@ -114,10 +116,7 @@ public class productServlet extends HttpServlet {
                 request.setAttribute("productNotice", notice);
                 request.getSession().removeAttribute("productNotice");
             }
-            String destination = "admin".equals(role)
-                    ? "/adminDashboard/products.jsp"
-                    : "/shop.jsp";
-            request.getRequestDispatcher(destination).forward(request, response);
+            request.getRequestDispatcher("/adminDashboard/products.jsp").forward(request, response);
         } catch (IllegalArgumentException e) {
             response.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid product id.");
         } catch (SQLException e) {
@@ -186,7 +185,11 @@ public class productServlet extends HttpServlet {
         } catch (SQLException e) {
             getServletContext().log("Unable to " + action + " product.", e);
             response.setStatus(HttpServletResponse.SC_INTERNAL_SERVER_ERROR);
-            forwardWithError(request, response, "The product could not be saved. Please try again.");
+            if ("updateStock".equals(action)) {
+                forwardStockWithError(request, response, "The stock could not be updated. Please try again.");
+            } else {
+                forwardWithError(request, response, "The product could not be saved. Please try again.");
+            }
         }
     }
 
@@ -442,5 +445,50 @@ public class productServlet extends HttpServlet {
         response.setHeader("Cache-Control", "no-store, no-cache, must-revalidate, max-age=0");
         response.setHeader("Pragma", "no-cache");
         response.setDateHeader("Expires", 0);
+    }
+
+    public static class Product {
+        private final int id;
+        private final int categoryId;
+        private final String name;
+        private final String description;
+        private final BigDecimal price;
+        private final int stock;
+        private final String imagePath;
+        private final String categoryName;
+
+        public Product(int id, int categoryId, String name, String description, BigDecimal price,
+                       int stock, String imagePath, String categoryName) {
+            this.id = id;
+            this.categoryId = categoryId;
+            this.name = name;
+            this.description = description;
+            this.price = price;
+            this.stock = stock;
+            this.imagePath = imagePath;
+            this.categoryName = categoryName;
+        }
+
+        public int getId() { return id; }
+        public int getCategoryId() { return categoryId; }
+        public String getName() { return name; }
+        public String getDescription() { return description; }
+        public BigDecimal getPrice() { return price; }
+        public int getStock() { return stock; }
+        public String getImagePath() { return imagePath; }
+        public String getCategoryName() { return categoryName; }
+    }
+
+    public static class Category {
+        private final int id;
+        private final String name;
+
+        public Category(int id, String name) {
+            this.id = id;
+            this.name = name;
+        }
+
+        public int getId() { return id; }
+        public String getName() { return name; }
     }
 }

@@ -39,22 +39,21 @@
                         <div class="product-art">
                             <c:choose>
                                 <c:when test="${not empty product.imagePath}">
-                                    <img class="product-image"
-                                         src="${pageContext.request.contextPath}/${product.imagePath}"
-                                         alt="${product.name}">
+                                    <c:url var="productImageUrl" value="${product.imagePath}"/>
+                                    <img class="product-image" src="${productImageUrl}" alt="<c:out value="${product.name}" />">
                                 </c:when>
                                 <c:otherwise>
-                                    <div class="flower-illustration" aria-label="${product.name}"></div>
+                                    <div class="flower-illustration" aria-label="<c:out value="${product.name}" />"></div>
                                 </c:otherwise>
                             </c:choose>
                         </div>
                         <div class="product-info">
                             <div class="product-copy">
-                                <span class="product-category">${product.categoryName}</span>
-                                <h2>${product.name}</h2>
-                                <p>${product.description}</p>
+                                <span class="product-category"><c:out value="${product.categoryName}" /></span>
+                                <h2><c:out value="${product.name}" /></h2>
+                                <p><c:out value="${product.description}" /></p>
                             </div>
-                            <strong class="product-price">${product.price}</strong>
+                            <strong class="product-price">¥ <c:out value="${product.price}" /></strong>
                         </div>
                     </article>
                 </c:forEach>
