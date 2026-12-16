@@ -8,6 +8,8 @@ import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 
 import java.io.IOException;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
 import java.sql.Connection;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
@@ -118,15 +120,37 @@ public class categoryServlet extends HttpServlet {
 
         // 3. decide what to do
         String action = req.getParameter("action");
-        if ("add".equals(action)) {
-            addCategory(req, session);
+        try {
+            if ("add".equals(action)) {
+                addCategory(req, session);
+            } else if ("toggleStatus".equals(action)) {
+                toggleCategoryStatus(req, session);
+            } else if ("delete".equals(action)) {
+                deleteCategory(req, session);
+            } else {
+                session.setAttribute("message", "Unknown category action.");
+                session.setAttribute("messageType", "error");
+            }
+        } catch (IllegalArgumentException e) {
+            session.setAttribute("message", e.getMessage());
+            session.setAttribute("messageType", "error");
+        } catch (SQLException e) {
+            getServletContext().log("Could not update category.", e);
+            session.setAttribute("message", "The category could not be updated. Please try again.");
+            session.setAttribute("messageType", "error");
         }
 
         // 4. always go back to the list (Post, Redirect, Get)
-        resp.sendRedirect(req.getContextPath() + "/categories");
+        String keyword = req.getParameter("q");
+        String redirect = req.getContextPath() + "/categories";
+        if (keyword != null && !keyword.isBlank()) {
+            redirect += "?q=" + URLEncoder.encode(keyword, StandardCharsets.UTF_8);
+        }
+        resp.sendRedirect(redirect);
     }
 
-    private void addCategory(HttpServletRequest req, HttpSession session) throws ServletException {
+    private void addCategory(HttpServletRequest req, HttpSession session)
+            throws ServletException, SQLException {
         String name = req.getParameter("name");
 
         // empty name
@@ -165,9 +189,53 @@ public class categoryServlet extends HttpServlet {
         } catch (SQLIntegrityConstraintViolationException e) {
             session.setAttribute("message", "A category named \"" + name + "\" already exists.");
             session.setAttribute("messageType", "error");
-        } catch (SQLException e) {
-            throw new ServletException("Could not add the category", e);
         }
+    }
+
+    private void toggleCategoryStatus(HttpServletRequest req, HttpSession session) throws SQLException {
+        int id = categoryId(req.getParameter("categoryId"));
+        String sql = "UPDATE category SET is_active = CASE WHEN is_active = 1 THEN 0 ELSE 1 END "
+                + "WHERE id = ? AND is_deleted = 0";
+        try (Connection conn = DBConnector.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            if (ps.executeUpdate() == 0) {
+                session.setAttribute("message", "That category no longer exists.");
+                session.setAttribute("messageType", "error");
+                return;
+            }
+        }
+        session.setAttribute("message", "Category status updated.");
+        session.setAttribute("messageType", "success");
+    }
+
+    private void deleteCategory(HttpServletRequest req, HttpSession session) throws SQLException {
+        int id = categoryId(req.getParameter("categoryId"));
+        String sql = "UPDATE category SET is_deleted = 1, is_active = 0 "
+                + "WHERE id = ? AND is_deleted = 0";
+        try (Connection conn = DBConnector.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setInt(1, id);
+            if (ps.executeUpdate() == 0) {
+                session.setAttribute("message", "That category no longer exists.");
+                session.setAttribute("messageType", "error");
+                return;
+            }
+        }
+        session.setAttribute("message", "Category deleted.");
+        session.setAttribute("messageType", "success");
+    }
+
+    private int categoryId(String value) {
+        try {
+            int id = Integer.parseInt(value);
+            if (id > 0) {
+                return id;
+            }
+        } catch (NumberFormatException ignored) {
+            // Return one validation message for missing, invalid, and non-positive ids.
+        }
+        throw new IllegalArgumentException("Choose a valid category.");
     }
 
 }

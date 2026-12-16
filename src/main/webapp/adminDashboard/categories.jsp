@@ -56,6 +56,7 @@
         <form class="inline-create-form" method="post" action="${pageContext.request.contextPath}/categories">
             <input type="hidden" name="csrfToken" value="${csrfToken}">
             <input type="hidden" name="action" value="add">
+            <input type="hidden" name="q" value="<c:out value='${keyword}'/>">
             <div class="field">
                 <label for="category-name">Category name</label>
                 <input id="category-name" name="name" maxlength="100" required placeholder="e.g. Seasonal bouquets">
@@ -71,7 +72,7 @@
         <div class="table-wrap">
             <table class="management-table">
                 <thead>
-                <tr><th>Category</th><th>Type</th><th>Sort order</th><th>Status</th></tr>
+                <tr><th>Category</th><th>Type</th><th>Sort order</th><th>Status</th><th>Actions</th></tr>
                 </thead>
                 <tbody>
                 <c:forEach var="category" items="${categories}">
@@ -80,10 +81,29 @@
                         <td><c:choose><c:when test="${category.addOn}">Add-on</c:when><c:otherwise>Standard</c:otherwise></c:choose></td>
                         <td>${category.sortOrder}</td>
                         <td><span class="status-pill ${category.active ? 'status-active' : 'status-inactive'}"><c:choose><c:when test="${category.active}">Active</c:when><c:otherwise>Inactive</c:otherwise></c:choose></span></td>
+                        <td>
+                            <div class="row-actions">
+                                <form method="post" action="${pageContext.request.contextPath}/categories">
+                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                    <input type="hidden" name="action" value="toggleStatus">
+                                    <input type="hidden" name="categoryId" value="${category.id}">
+                                    <input type="hidden" name="q" value="<c:out value='${keyword}'/>">
+                                    <button class="table-action" type="submit"><c:choose><c:when test="${category.active}">Disable</c:when><c:otherwise>Enable</c:otherwise></c:choose></button>
+                                </form>
+                                <form method="post" action="${pageContext.request.contextPath}/categories"
+                                      onsubmit="return confirm('Delete this category? Products in this category will keep their existing category assignment.');">
+                                    <input type="hidden" name="csrfToken" value="${csrfToken}">
+                                    <input type="hidden" name="action" value="delete">
+                                    <input type="hidden" name="categoryId" value="${category.id}">
+                                    <input type="hidden" name="q" value="<c:out value='${keyword}'/>">
+                                    <button class="table-action table-action-danger" type="submit">Delete</button>
+                                </form>
+                            </div>
+                        </td>
                     </tr>
                 </c:forEach>
                 <c:if test="${empty categories}">
-                    <tr><td class="table-empty" colspan="4">No categories match your search yet. Add one above to get started.</td></tr>
+                    <tr><td class="table-empty" colspan="5">No categories match your search yet. Add one above to get started.</td></tr>
                 </c:if>
                 </tbody>
             </table>
