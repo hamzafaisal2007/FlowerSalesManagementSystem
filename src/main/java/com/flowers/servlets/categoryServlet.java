@@ -211,19 +211,46 @@ public class categoryServlet extends HttpServlet {
 
     private void deleteCategory(HttpServletRequest req, HttpSession session) throws SQLException {
         int id = categoryId(req.getParameter("categoryId"));
-        String sql = "UPDATE category SET is_deleted = 1, is_active = 0 "
-                + "WHERE id = ? AND is_deleted = 0";
-        try (Connection conn = DBConnector.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql)) {
-            ps.setInt(1, id);
-            if (ps.executeUpdate() == 0) {
-                session.setAttribute("message", "That category no longer exists.");
-                session.setAttribute("messageType", "error");
-                return;
+        try (Connection conn = DBConnector.getConnection()) {
+            conn.setAutoCommit(false);
+            try {
+                try (PreparedStatement find = conn.prepareStatement(
+                        "SELECT id FROM category WHERE id = ? AND is_deleted = 0 FOR UPDATE")) {
+                    find.setInt(1, id);
+                    try (ResultSet result = find.executeQuery()) {
+                        if (!result.next()) {
+                            throw new IllegalArgumentException("That category no longer exists.");
+                        }
+                    }
+                }
+
+                int deletedProducts;
+                try (PreparedStatement deleteProducts =
+                             conn.prepareStatement("DELETE FROM product WHERE category_id = ?")) {
+                    deleteProducts.setInt(1, id);
+                    deletedProducts = deleteProducts.executeUpdate();
+                }
+
+                try (PreparedStatement deleteCategory =
+                             conn.prepareStatement("DELETE FROM category WHERE id = ?")) {
+                    deleteCategory.setInt(1, id);
+                    if (deleteCategory.executeUpdate() == 0) {
+                        throw new IllegalArgumentException("That category no longer exists.");
+                    }
+                }
+                conn.commit();
+                session.setAttribute("message",
+                        "Category deleted along with " + deletedProducts + " associated product(s).");
+                session.setAttribute("messageType", "success");
+            } catch (SQLException | IllegalArgumentException e) {
+                try {
+                    conn.rollback();
+                } catch (SQLException rollbackError) {
+                    e.addSuppressed(rollbackError);
+                }
+                throw e;
             }
         }
-        session.setAttribute("message", "Category deleted.");
-        session.setAttribute("messageType", "success");
     }
 
     private int categoryId(String value) {

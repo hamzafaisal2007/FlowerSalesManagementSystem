@@ -80,7 +80,7 @@
                         <td><strong><c:out value="${category.name}"/></strong></td>
                         <td><c:choose><c:when test="${category.addOn}">Add-on</c:when><c:otherwise>Standard</c:otherwise></c:choose></td>
                         <td>${category.sortOrder}</td>
-                        <td><span class="status-pill ${category.active ? 'status-active' : 'status-inactive'}"><c:choose><c:when test="${category.active}">Active</c:when><c:otherwise>Inactive</c:otherwise></c:choose></span></td>
+                        <td><span class="status-pill ${category.active ? 'status-active' : 'status-inactive'}"><c:choose><c:when test="${category.active}">Active</c:when><c:otherwise>Disabled</c:otherwise></c:choose></span></td>
                         <td>
                             <div class="row-actions">
                                 <form method="post" action="${pageContext.request.contextPath}/categories">
@@ -91,7 +91,7 @@
                                     <button class="table-action" type="submit"><c:choose><c:when test="${category.active}">Disable</c:when><c:otherwise>Enable</c:otherwise></c:choose></button>
                                 </form>
                                 <form method="post" action="${pageContext.request.contextPath}/categories"
-                                      onsubmit="return confirm('Delete this category? Products in this category will keep their existing category assignment.');">
+                                      onsubmit="return confirm('Permanently delete this category and all products assigned to it? This cannot be undone.');">
                                     <input type="hidden" name="csrfToken" value="${csrfToken}">
                                     <input type="hidden" name="action" value="delete">
                                     <input type="hidden" name="categoryId" value="${category.id}">

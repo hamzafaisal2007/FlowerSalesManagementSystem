@@ -21,6 +21,7 @@ public class shopServlet extends HttpServlet {
     private static final String PRODUCT_QUERY =
             "SELECT p.id, p.name, p.description, p.price, p.image_path, c.name AS category_name "
                     + "FROM product p LEFT JOIN category c ON c.id = p.category_id "
+                    + "WHERE c.is_active = 1 AND c.is_deleted = 0 "
                     + "ORDER BY p.id DESC";
 
     @Override
